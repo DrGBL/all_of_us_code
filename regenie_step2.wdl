@@ -2,10 +2,7 @@ version 1.0
 
 ## REGENIE step 2 only (--ignore-pred, no step 1 LOCO predictions),
 ## scattered over chromosomes. One VM per chromosome, run in parallel.
-##
-## regenie source: either the `docker` image already contains `regenie`,
-## or pass `regenie_binary` (a Linux regenie binary in your bucket) and
-## use any basic Linux image the platform allows for `docker`.
+## Runs inside the official regenie Docker image.
 
 workflow regenie_step2 {
   input {
@@ -20,8 +17,7 @@ workflow regenie_step2 {
     String cat_covar_list
     String out_name                    # e.g. "eur_free_phenotypes_1"
     String extra_flags = "--bt --firth --firth-se --approx --af-cc --exact-p --minMAC 100 --bsize 400 --par-region hg38"
-    File? regenie_binary
-    String docker
+    String docker = "ghcr.io/rgcgithub/regenie/regenie:v4.1.gz"
     Int cpu = 8
     Int memory_gb = 32
     Int disk_gb = 200
@@ -42,7 +38,6 @@ workflow regenie_step2 {
         cat_covar_list = cat_covar_list,
         out_name = out_name,
         extra_flags = extra_flags,
-        regenie_binary = regenie_binary,
         docker = docker,
         cpu = cpu,
         memory_gb = memory_gb,
@@ -70,7 +65,6 @@ task step2 {
     String cat_covar_list
     String out_name
     String extra_flags
-    File? regenie_binary
     String docker
     Int cpu
     Int memory_gb
@@ -83,17 +77,8 @@ task step2 {
   command <<<
     set -euo pipefail
 
-    REGENIE_BIN="~{regenie_binary}"
-    if [ -n "${REGENIE_BIN}" ]; then
-      cp "${REGENIE_BIN}" ./regenie
-      chmod +x ./regenie
-      REGENIE=./regenie
-    else
-      REGENIE=regenie
-    fi
-
     # AoU BGEN is ref-last (regenie default): do NOT add --ref-first
-    "${REGENIE}" \
+    regenie \
       --step 2 \
       --bgen "~{bgen}" \
       --sample "~{sample}" \
