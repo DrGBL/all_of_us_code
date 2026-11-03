@@ -21,7 +21,7 @@ workflow regenie_step2 {
     Int cpu = 8
     Int memory_gb = 32
     Int disk_gb = 200
-    Int preemptible_tries = 2
+    #Int preemptible_tries = 2
   }
 
   scatter (chr in chromosomes) {
@@ -42,7 +42,7 @@ workflow regenie_step2 {
         cpu = cpu,
         memory_gb = memory_gb,
         disk_gb = disk_gb,
-        preemptible_tries = preemptible_tries
+        #preemptible_tries = preemptible_tries
     }
   }
 
@@ -69,7 +69,7 @@ task step2 {
     Int cpu
     Int memory_gb
     Int disk_gb
-    Int preemptible_tries
+    #Int preemptible_tries
   }
 
   String out_prefix = out_name + "_chr" + chr
@@ -105,7 +105,7 @@ task step2 {
     cpu: cpu
     memory: memory_gb + " GB"
     disks: "local-disk " + disk_gb + " SSD"
-    preemptible: preemptible_tries
+    #preemptible: preemptible_tries
     maxRetries: 1
   }
 }
