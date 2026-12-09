@@ -39,9 +39,6 @@ for c in ${CHROMS}; do
     --env CHROMOSOME="${c}" \
     --env ANC="${ANC}" \
     --env MAC="${MAC}" \
-    #--input PGEN="${G}${c}.pgen" \
-    #--input PVAR="${G}${c}.pvar" \
-    #--input PSAM="${G}${c}.psam" \
     --input PHENO="${B}/gwas_phenotype_files/free_phenotypes_1.tsv.gz" \
     --input COVAR="${B}/baseline_data/aou_v9_covariates_qc_unrelated_gwas.tsv.gz" \
     --input KEEP="${B}/baseline_data/${ANC}_participants.tsv.gz" \
@@ -51,7 +48,6 @@ for c in ${CHROMS}; do
     --command 'regenie \
         --step 2 \
         --pgen "${AOU}/v9/wgs/short_read/snpindel/acaf_threshold/pgen/acaf_threshold.chr${CHROMOSOME}" \
-        #--pgen "${PGEN%.pgen}" \
         --keep "${KEEP}" \
         --phenoFile "${PHENO}" \
         --covarFile "${COVAR}" \
