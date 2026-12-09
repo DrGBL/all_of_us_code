@@ -20,7 +20,7 @@ ANC="eur"
 MAC=200
 
 for c in ${CHROMS}; do
-  DISK=$(( ( $(stat -c %s "${M}${c}.pgen") + $(stat -c %s "${M}${c}.pvar") ) / 1000000000 + 100 ))
+  DISK=$(( ( $(stat -c %s "${M}${c}.pgen") + $(stat -c %s "${M}${c}.pvar") ) / 1000000000 + 50 ))
   dsub \
     --provider google-batch \
     --project "${GOOGLE_CLOUD_PROJECT}" \
@@ -32,23 +32,26 @@ for c in ${CHROMS}; do
     --use-private-address \
     --image "${IMAGE}" \
     --name "regenie-chr${c}" \
-    --machine-type n1-standard-8 \
+    --machine-type t2d-standard-8 \
     --disk-size "${DISK}" \
-    --boot-disk-size 50 \
+    --boot-disk-size 30 \
     --logging "${B}/dsub_logs/regenie_step2/" \
     --env CHROMOSOME="${c}" \
     --env ANC="${ANC}" \
     --env MAC="${MAC}" \
-    --input PGEN="${G}${c}.pgen" \
-    --input PVAR="${G}${c}.pvar" \
-    --input PSAM="${G}${c}.psam" \
+    #--input PGEN="${G}${c}.pgen" \
+    #--input PVAR="${G}${c}.pvar" \
+    #--input PSAM="${G}${c}.psam" \
     --input PHENO="${B}/gwas_phenotype_files/free_phenotypes_1.tsv.gz" \
     --input COVAR="${B}/baseline_data/aou_v9_covariates_qc_unrelated_gwas.tsv.gz" \
     --input KEEP="${B}/baseline_data/${ANC}_participants.tsv.gz" \
     --output-recursive OUTDIR="${B}/regenie_results" \
+    --preemptible \
+    --mount AOU=gs://vwb-aou-datasets-controlled \
     --command 'regenie \
         --step 2 \
-        --pgen "${PGEN%.pgen}" \
+        --pgen "${AOU}/v9/wgs/short_read/snpindel/acaf_threshold/pgen/acaf_threshold.chr${CHROMOSOME}" \
+        #--pgen "${PGEN%.pgen}" \
         --keep "${KEEP}" \
         --phenoFile "${PHENO}" \
         --covarFile "${COVAR}" \
