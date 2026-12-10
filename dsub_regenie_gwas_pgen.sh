@@ -1,11 +1,32 @@
-pip install --upgrade dsub # recommended by the allofus support team in the past
+# pip install --upgrade dsub   # don't upgrade every run; it can change behaviour silently
+
+# ---- one-time patch: make dsub --mount bill reads to your project (AoU bucket is Requester Pays) ----
+F=$(python -c "import dsub.providers.google_batch as m; print(m.__file__)")
+if ! grep -q "billing-project" "$F"; then
+  cp "$F" "$F.bak"
+  sed -i "s/\['-o ro'\]/['-o ro', '--billing-project=wb-shrewd-papaya-1592']/" "$F"
+fi
+grep -n "billing-project" "$F"
 
 #change your bucket here as needed
 B=gs://all-of-us-credit-bucket-wb-shrewd-papaya-1592
 
-#this is the pgen file locations
-G=gs://vwb-aou-datasets-controlled/v9/wgs/short_read/snpindel/acaf_threshold/pgen/acaf_threshold.chr
-M=~/workspace/vwb-aou-datasets-controlled-v9/v9/wgs/short_read/snpindel/acaf_threshold/pgen/acaf_threshold.chr
+# ---- user settings ----
+#phenotype file
+PHENO_FILE="${B}/gwas_phenotype_files/free_phenotypes_1.tsv.gz"
+
+#covariate file
+COVAR_FILE="${B}/baseline_data/aou_v9_covariates_qc_unrelated_gwas.tsv.gz"
+
+#output location (results are written here)
+OUT_DIR="${B}/regenie_results"
+
+#output file prefix (files are named <prefix>_<ancestry>_chr<N>_<phenotype>.regenie.gz)
+OUT_PREFIX="aou_gwas_step2"
+
+#this is the bgen file locations
+G=gs://vwb-aou-datasets-controlled/v9/wgs/short_read/snpindel/acaf_threshold/bgen/acaf_threshold.chr
+M=~/workspace/vwb-aou-datasets-controlled-v9/v9/wgs/short_read/snpindel/acaf_threshold/bgen/acaf_threshold.chr
 
 #docker file for regenie
 IMAGE="${ARTIFACT_REGISTRY_DOCKER_REPO}/andrew2hill/regenie:v4.1"
@@ -19,8 +40,16 @@ ANC="eur"
 #minimum minor allele count
 MAC=200
 
+# ---- VM settings ----
+MACHINE="t2d-standard-8"   # November value: n1-standard-8
+BOOT=50                    # November value: 50
+SPOT=true                  # November value: false
+DISK=50                    # data disk (GB); genotypes are mounted, not copied
+
+EXTRA=()
+if [ "${SPOT}" = true ]; then EXTRA+=(--preemptible); fi
+
 for c in ${CHROMS}; do
-  DISK=$(( ( $(stat -c %s "${M}${c}.pgen") + $(stat -c %s "${M}${c}.pvar") ) / 1000000000 + 50 ))
   dsub \
     --provider google-batch \
     --project "${GOOGLE_CLOUD_PROJECT}" \
@@ -32,24 +61,26 @@ for c in ${CHROMS}; do
     --use-private-address \
     --image "${IMAGE}" \
     --name "regenie-chr${c}" \
-    --machine-type t2d-standard-8 \
+    --machine-type "${MACHINE}" \
     --disk-size "${DISK}" \
-    --boot-disk-size 30 \
+    --boot-disk-size "${BOOT}" \
+    "${EXTRA[@]}" \
     --logging "${B}/dsub_logs/regenie_step2/" \
     --env CHROMOSOME="${c}" \
     --env ANC="${ANC}" \
     --env MAC="${MAC}" \
-    --input PHENO="${B}/gwas_phenotype_files/free_phenotypes_1.tsv.gz" \
-    --input COVAR="${B}/baseline_data/aou_v9_covariates_qc_unrelated_gwas.tsv.gz" \
+    --env OUT_PREFIX="${OUT_PREFIX}" \
+    --mount AOU=gs://vwb-aou-datasets-controlled \
+    --input PHENO="${PHENO_FILE}" \
+    --input COVAR="${COVAR_FILE}" \
     --input KEEP="${B}/baseline_data/${ANC}_participants.tsv.gz" \
-    --output-recursive OUTDIR="${B}/regenie_results" \
-    --preemptible \
-    --input PGEN="${G}${c}.pgen" \
-    --input PVAR="${G}${c}.pvar" \
-    --input PSAM="${G}${c}.psam" \
-    --command 'regenie \
+    --output-recursive OUTDIR="${OUT_DIR}" \
+    --command '
+      GDIR="${AOU}/v9/wgs/short_read/snpindel/acaf_threshold/bgen"
+      regenie \
         --step 2 \
-        --pgen "${PGEN%.pgen}" \
+        --bgen "${GDIR}/acaf_threshold.chr${CHROMOSOME}.bgen" \
+        --sample "${GDIR}/acaf_threshold.chr${CHROMOSOME}.sample" \
         --keep "${KEEP}" \
         --phenoFile "${PHENO}" \
         --covarFile "${COVAR}" \
@@ -64,5 +95,5 @@ for c in ${CHROMS}; do
         --af-cc \
         --par-region hg38 \
         --gz \
-        --out "${OUTDIR}/aou_gwas_step2_${ANC}_chr${CHROMOSOME}"'
+        --out "${OUTDIR}/${OUT_PREFIX}_${ANC}_chr${CHROMOSOME}"'
 done
