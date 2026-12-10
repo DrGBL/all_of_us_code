@@ -44,10 +44,12 @@ for c in ${CHROMS}; do
     --input KEEP="${B}/baseline_data/${ANC}_participants.tsv.gz" \
     --output-recursive OUTDIR="${B}/regenie_results" \
     --preemptible \
-    --mount AOU=gs://vwb-aou-datasets-controlled \
+    --input PGEN="${G}${c}.pgen" \
+    --input PVAR="${G}${c}.pvar" \
+    --input PSAM="${G}${c}.psam" \
     --command 'regenie \
         --step 2 \
-        --pgen "${AOU}/v9/wgs/short_read/snpindel/acaf_threshold/pgen/acaf_threshold.chr${CHROMOSOME}" \
+        --pgen "${PGEN%.pgen}" \
         --keep "${KEEP}" \
         --phenoFile "${PHENO}" \
         --covarFile "${COVAR}" \
